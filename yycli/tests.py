@@ -2,7 +2,12 @@
 """
 
 import argparse
+from unittest.mock import Mock
+
+import pytest
+
 from . import commands
+from .commands.weather.backends import qweather
 
 
 class TestCommandsCrypt:
@@ -116,3 +121,29 @@ class TestCommandsConfuse:
         result = 0x12345678
         assert result == commands.confuse.clarify(number, magic, block_size,
                                                   block_order)
+
+
+class TestCommandsWeatherQWeather:
+    @pytest.mark.parametrize('endpoint,api', [
+        ('https://weather.example', '/v7/weather/now'),
+        ('https://weather.example/', '/v7/weather/now'),
+        ('https://weather.example', 'v7/weather/now'),
+        ('https://weather.example/', 'v7/weather/now'),
+    ])
+    def test_weather_url_join(self, endpoint, api, tmp_path, monkeypatch):
+        key_path = tmp_path / 'private.pem'
+        key_path.write_text('test key', encoding='utf-8')
+        backend = qweather.QWeather(private_key_path=key_path,
+                                    endpoint=endpoint,
+                                    api=api)
+        response = Mock()
+        response.json.return_value = {'code': '200'}
+        get = Mock(return_value=response)
+        monkeypatch.setattr(qweather.jwt, 'encode', Mock(return_value='token'))
+        monkeypatch.setattr(qweather.requests, 'get', get)
+
+        assert backend.get_weather_data(location='101280601') == {'code': '200'}
+        get.assert_called_once_with('https://weather.example/v7/weather/now',
+                                    headers={'Authorization': 'Bearer token'},
+                                    params={'location': '101280601'})
+        response.raise_for_status.assert_called_once_with()

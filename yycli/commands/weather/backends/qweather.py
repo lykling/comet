@@ -98,9 +98,8 @@ class QWeather:
                                headers=jwt_headers)
 
         headers = {'Authorization': f'Bearer {jwt_token}'}
-        response = requests.get(f'{self.endpoint}/{self.api}',
-                                headers=headers,
-                                params=params)
+        url = f'{self.endpoint.rstrip("/")}/{self.api.lstrip("/")}'
+        response = requests.get(url, headers=headers, params=params)
         response.raise_for_status()
         return response.json()
 
